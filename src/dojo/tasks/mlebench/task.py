@@ -173,10 +173,22 @@ else:
                     tarball_path = Path(interpreter.working_dir) / "submission.tar"
                     fetched_tarball = interpreter.fetch_file(str(tarball_path))
                     if fetched_tarball and tarball_path.exists():
-                        # Extract the tarball locally
-                        with tarfile.open(tarball_path, 'r') as tar:
-                            tar.extractall(interpreter.working_dir)
-                        tarball_path.unlink()
+                        # The tarball is built by solver-controlled kernel code: only accept
+                        # regular files and dirs under submission/, and extract with the
+                        # stdlib "data" filter so nothing lands outside working_dir.
+                        try:
+                            with tarfile.open(tarball_path, 'r') as tar:
+                                members = tar.getmembers()
+                                bad = [
+                                    m.name for m in members
+                                    if not (m.isfile() or m.isdir())
+                                    or not (m.name == "submission" or m.name.startswith("submission/"))
+                                ]
+                                if bad:
+                                    raise ValueError(f"Refusing submission.tar with unexpected members: {bad[:5]}")
+                                tar.extractall(interpreter.working_dir, members=members, filter="data")
+                        finally:
+                            tarball_path.unlink()
                         self.logger.info("Successfully fetched and extracted submission/ directory")
 
             except Exception as e:
