@@ -7,7 +7,7 @@
 import inspect
 import os
 import tarfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Optional, Tuple
 
 from mlebench.grade import validate_submission
@@ -182,7 +182,8 @@ else:
                                 bad = [
                                     m.name for m in members
                                     if not (m.isfile() or m.isdir())
-                                    or not (m.name == "submission" or m.name.startswith("submission/"))
+                                    or PurePosixPath(m.name).parts[:1] != ("submission",)
+                                    or ".." in PurePosixPath(m.name).parts
                                 ]
                                 if bad:
                                     raise ValueError(f"Refusing submission.tar with unexpected members: {bad[:5]}")
